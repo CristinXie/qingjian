@@ -67,9 +67,8 @@ public static class NoteNavigationHelper
             return "0 行 0 字";
         }
 
-        var plainText = RenderPlainText(markdown).Replace("\r\n", "\n").Replace('\r', '\n');
-        var normalized = plainText.TrimEnd('\n');
-        if (normalized.Length == 0)
+        var remaining = RenderPlainText(markdown).AsSpan().TrimEnd("\r\n");
+        if (remaining.IsEmpty)
         {
             return "0 行 0 字";
         }
@@ -77,17 +76,20 @@ public static class NoteNavigationHelper
         var lineCount = 1;
         var characterCount = 0;
 
-        var textElements = StringInfo.GetTextElementEnumerator(normalized);
-        while (textElements.MoveNext())
+        while (!remaining.IsEmpty)
         {
-            if (textElements.GetTextElement() == "\n")
+            // StringInfo treats CRLF as a single text element.
+            var length = StringInfo.GetNextTextElementLength(remaining);
+            if (remaining[0] is '\r' or '\n')
             {
                 lineCount++;
             }
-            else if (textElements.GetTextElement() != EmptyEditorLineMarker)
+            else if (!remaining[..length].SequenceEqual(EmptyEditorLineMarker))
             {
                 characterCount++;
             }
+
+            remaining = remaining[length..];
         }
 
         return $"{lineCount} 行 {characterCount} 字";
